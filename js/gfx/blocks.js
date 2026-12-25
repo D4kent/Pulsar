@@ -14,8 +14,9 @@ import {
   Quaternion,
   BufferGeometry,
   BufferAttribute,
+  PlaneGeometry,
 } from '../../lib/three.min.js';
-import { U, mat, clamp } from './core.js';
+import { U, mat, clamp, MIRROR } from './core.js';
 import { Builder, instanced, HIT_Z } from './stage.js';
 import { DX, DY, ANY } from '../audio/mapper.js';
 
@@ -132,11 +133,13 @@ const BODY = `
 vec3 blockColor(float hand, vec3 cL, vec3 cR, float fever, float t, float seed){ vec3 c=hand<.5?cL:cR; vec3 f=.55+.45*cos(6.2831*(t*.45+seed*.17+vec3(0.,.33,.67))); return mix(c,mix(vec3(1.,.66,.14),f,.42),fever); }
 `;
 
+const ROTM = `mat3 turn(float a, float x, float y){ float s=sin(a),k=cos(a),cx=cos(x),sx=sin(x),cy=cos(y),sy=sin(y); return mat3(cy,0.,-sy,0.,1.,0.,sy,0.,cy)*mat3(1.,0.,0.,0.,cx,sx,0.,-sx,cx)*mat3(k,s,0.,-s,k,0.,0.,0.,1.); }`;
+
 export class Blocks extends Group {
   constructor() {
     super();
     this.cap = 96;
-    const col = { uColL: U.uColL, uColR: U.uColR, uTime: U.uTime, uKick: U.uKick, uFever: U.uFever, uRim: U.uRim };
+    const col = { uColL: U.uColL, uColR: U.uColR, uTime: U.uTime, uKick: U.uKick, uFever: U.uFever, uRim: U.uRim, uSky: U.uSky };
     this.look = { uGlyph: { value: 1 }, uGhost: { value: 0 } };
 
     // --- blocs
@@ -147,29 +150,72 @@ export class Blocks extends Group {
     this.notes = new Mesh(
       g,
       mat(
-        `in vec3 normal; in vec2 ex; in vec4 a; in vec4 b; in vec4 c; uniform float uTime,uFever; uniform vec3 uColL,uColR; out vec3 vN; out highp vec3 vV; out highp vec2 vP; flat out vec4 vB; flat out vec4 vC; flat out vec3 vCol; flat out vec2 vX; ${BODY}
-      void main(){ float s=sin(a.w), k=cos(a.w); mat3 rz=mat3(k,s,0.,-s,k,0.,0.,0.,1.); float cx=cos(c.x),sx=sin(c.x),cy=cos(c.y),sy=sin(c.y); mat3 rx=mat3(1.,0.,0.,0.,cx,sx,0.,-sx,cx), ry=mat3(cy,0.,-sy,0.,1.,0.,sy,0.,cy); mat3 m=ry*rx*rz;
-        vec3 w=m*(position*b.w)+a.xyz; vN=m*normal; vV=cameraPosition-w; vP=position.xy; vB=b; vC=c; vX=ex; vCol=blockColor(b.x,uColL,uColR,uFever,uTime,a.x+a.y); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-        `in vec3 vN; in highp vec3 vV; in highp vec2 vP; flat in vec4 vB; flat in vec4 vC; flat in vec3 vCol; flat in vec2 vX; uniform highp float uTime; uniform float uKick,uGlyph; uniform vec3 uRim;
+        `in vec3 normal; in vec2 ex; in vec4 a; in vec4 b; in vec4 c; uniform float uTime,uFever; uniform vec3 uColL,uColR; out vec3 vN; out highp vec3 vV; out highp vec3 vL; out highp vec3 vP; flat out vec4 vB; flat out vec4 vC; flat out vec3 vCol; flat out vec2 vX; ${BODY}
+      ${ROTM}
+      void main(){ mat3 m=turn(a.w,c.x,c.y);
+        vec3 w=m*(position*b.w)+a.xyz; vN=m*normal; vV=cameraPosition-w; vL=vV*m; vP=position; vB=b; vC=c; vX=ex; vCol=blockColor(b.x,uColL,uColR,uFever,uTime,a.x+a.y); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+        `in vec3 vN; in highp vec3 vV; in highp vec3 vL; in highp vec3 vP; flat in vec4 vB; flat in vec4 vC; flat in vec3 vCol; flat in vec2 vX; uniform highp float uTime; uniform float uKick,uGlyph; uniform vec3 uRim; uniform highp samplerCube uSky;
       float seg(highp vec2 p, vec2 a, vec2 b){ highp vec2 q=p-a, r=b-a; return length(q-r*clamp(dot(q,r)/dot(r,r),0.,1.)); }
-      void main(){ 
+      float glyph(highp vec2 q, float any){ if(any>.5){ float r=length(q); return min(abs(r-.185)-.036,r-.060); } highp vec2 p=vec2(abs(q.x),q.y); float run=.55+.45*sin(uTime*9.+3.); return min(seg(p,vec2(0.,-.235),vec2(.255,.005))-.052,seg(p,vec2(0.,.020),vec2(.185,.195))-.028+.012*(1.-run)); }
+      void main(){
         if(vB.z<.99){ highp ivec2 q=ivec2(gl_FragCoord.xy)&3; float d=float((q.x*2+q.y*5+((q.x^q.y)&1)*7)%16)/16.; if(d>=vB.z) discard; }
         vec3 n=normalize(vN), v=normalize(vV); float nv=max(0.,dot(n,v)); float l=.5+.5*dot(n,normalize(vec3(-.35,.75,.55))); float fr=pow(1.-nv,3.);
+        vec3 env=texture(uSky,reflect(-v,n)).rgb;                       // le ciel se reflète dans le bloc
         vec3 hi=mix(vCol,vec3(1.,.80,.34),vC.z); vec3 c;
-        if(vX.x>.5){ c=mix(hi,vec3(1.),.30)*(.72+.42*l)+hi*.12*uKick; }
-        else { float r=length(vP); c=vCol*(.20+.34*l*l)+vCol*fr*.55; 
-          if(vX.y>.5){ c=vCol*(.30+.16*(1.-r*1.3))+vCol*.05*uKick; float aa=.014; float d;
-            if(vB.y>.5){ d=abs(r-.185)-.036; d=min(d,r-.060); }
-            else { highp vec2 p=vec2(abs(vP.x),vP.y); float d1=seg(p,vec2(0.,-.235),vec2(.255,.005))-.052; float d2=seg(p,vec2(0.,.020),vec2(.185,.195))-.028; float run=.55+.45*sin(uTime*9.+3.); d=min(d1,d2+.012*(1.-run)); }
-            float glow=exp(-max(d,0.)*15.); c+=hi*glow*.55*uGlyph; c=mix(c,mix(vec3(1.,.985,.95),vec3(1.,.90,.55),vC.z),smoothstep(aa,-aa,d)*uGlyph); }
+        if(vX.x>.5){ c=mix(hi,vec3(1.),.24)*(.62+.46*l)+hi*.16*uKick+env*(.35+.9*fr); }
+        else { c=vCol*(.13+.22*l*l)+env*(.16+.95*fr)+vCol*fr*.45;       // carrosserie : verre teinté
+          if(vX.y>.5){                                                  // face avant : vitre, avec du relief derrière
+            highp vec2 k=vL.xy/max(vL.z,.12); highp vec2 p1=vP.xy-k*.035, p2=vP.xy-k*.17, p3=vP.xy-k*.34;
+            float r=length(p3); c=vCol*(.10+.34*exp(-r*r*9.)*(1.+.7*uKick));                                  // cœur d'énergie, au fond
+            highp vec2 g=abs(fract(p2*7.+.5)-.5); float ln=smoothstep(.09,.0,min(g.x,g.y)); c+=vCol*ln*.17*smoothstep(.52,.30,max(abs(p2.x),abs(p2.y)));  // grille holographique
+            float dS=glyph(p2,vB.y); c+=hi*smoothstep(.05,-.02,dS)*.20*uGlyph;                                 // écho de la flèche, en profondeur
+            float d=glyph(p1,vB.y), aa=.014; c+=hi*exp(-max(d,0.)*13.)*.62*uGlyph; c=mix(c,mix(vec3(1.,.985,.95),vec3(1.,.90,.55),vC.z),smoothstep(aa,-aa,d)*uGlyph);
+            float gl=smoothstep(.10,.0,abs(vP.x*.8+vP.y-.34)); c+=env*(.10+.5*fr)+vec3(.10)*gl; }                // reflet de la vitre
         }
-        c+=uRim*fr*.10; c=mix(c,vec3(1.),vC.w); o=vec4(c,1.); }`,
+        c+=uRim*fr*.12; c=mix(c,vec3(1.),vC.w); o=vec4(c,1.); }`,
         { ...col, ...this.look },
       ),
     );
     this.notes.frustumCulled = false;
     this.notes.renderOrder = 5;
     this.add(this.notes);
+
+    // Reflet des blocs sur la piste
+    this.mirror = new Mesh(
+      g,
+      mat(
+        `in vec3 normal; in vec2 ex; in vec4 a; in vec4 b; in vec4 c; uniform float uTime,uFever; uniform vec3 uColL,uColR; out highp vec3 vW; out vec3 vK; out highp vec2 vP; flat out vec2 vX; flat out float vA; ${BODY} ${ROTM} ${MIRROR}
+      void main(){ mat3 m=turn(a.w,c.x,c.y); vec3 w=m*(position*b.w)+a.xyz; float h=w.y; w.y=-w.y-.004; vW=w; vP=position.xy; vX=ex; vA=b.y; vec3 k=mix(blockColor(b.x,uColL,uColR,uFever,uTime,a.x+a.y),vec3(1.,.80,.34),c.z); vK=k*(ex.x>.5?1.05:.20)*b.z*exp(-max(h,0.)*.85); gl_Position=mirrorPos(w); if(a.z>-.35||a.y<.1) gl_Position=vec4(3.,3.,3.,1.); }`,
+        `in highp vec3 vW; in vec3 vK; in highp vec2 vP; flat in vec2 vX; flat in float vA; void main(){ highp vec3 e=vW-cameraPosition; highp vec3 h=cameraPosition+e*(cameraPosition.y/-e.y); if(abs(h.x)>1.36) discard; float gz=1.-abs(normalize(e).y); vec3 c=vK; if(vX.y>.5) c+=vK*2.6*exp(-dot(vP,vP)*14.); o=vec4(c*(.22+1.15*gz*gz),1.); }`.replace(
+          'void main',
+          'uniform highp vec3 cameraPosition; void main',
+        ),
+        col,
+        { blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide },
+      ),
+    );
+    this.mirror.frustumCulled = false;
+    this.mirror.renderOrder = 95;
+    this.add(this.mirror);
+
+    // Halo lumineux derrière chaque bloc : l'effet "bloom" (débordement de lumière) sans son coût énorme en VR
+    const hg = instanced(new PlaneGeometry(2, 2), 0);
+    hg.setAttribute('a', this.a);
+    hg.setAttribute('b', this.b);
+    hg.setAttribute('c', this.c);
+    this.halo = new Mesh(
+      hg,
+      mat(
+        `in vec4 a; in vec4 b; in vec4 c; uniform float uTime,uFever,uKick; uniform vec3 uColL,uColR; out vec2 vP; flat out vec3 vK; ${BODY}
+      void main(){ vec3 e=normalize(a.xyz-cameraPosition); vec3 p=a.xyz+e*b.w*.55; vec3 r=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), u=vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); vP=position.xy; float near=smoothstep(-.6,-2.6,a.z); vK=mix(blockColor(b.x,uColL,uColR,uFever,uTime,a.x+a.y),vec3(1.,.72,.25),c.z)*(.40+.28*uKick+.35*c.z)*b.z*(.25+.75*near); gl_Position=projectionMatrix*viewMatrix*vec4(p+(r*position.x+u*position.y)*b.w*1.45,1.); }`,
+        `in vec2 vP; flat in vec3 vK; void main(){ float r=length(vP); float k=max(0.,1.-r); o=vec4(vK*k*k,1.); }`,
+        { ...col, uKick: U.uKick },
+        { blending: AdditiveBlending, transparent: true, depthWrite: false },
+      ),
+    );
+    this.halo.frustumCulled = false;
+    this.halo.renderOrder = 101;
+    this.add(this.halo);
 
     // --- mines : boules de pics
     const ico = new IcosahedronGeometry(0.5, 0),
@@ -265,13 +311,13 @@ export class Blocks extends Group {
     this.debris = new Mesh(
       dg,
       mat(
-        `in vec3 normal; in vec2 ex; in vec4 a; in vec4 q; in vec4 pl; in vec4 c; out vec3 vN; out vec3 vV; out float vK; out float vE; flat out vec4 vC;
+        `in vec3 normal; in vec2 ex; in vec4 a; in vec4 q; in vec4 pl; in vec4 c; out vec3 vN; out vec3 vV; out float vK; out float vE; out highp vec3 vQ; flat out vec4 vC;
       vec3 rot(vec4 q, vec3 v){ return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
       void main(){ vec3 p=position; vec3 n=normal; float d=dot(p,pl.xyz)-pl.w; vK=0.; 
         if(d>0.){ p-=pl.xyz*d; n=pl.xyz; vK=1.; } // les points du mauvais côté sont plaqués sur le plan de coupe : la tranche se referme toute seule
-        vec3 w=rot(q,p*a.w)+a.xyz; vN=rot(q,n); vV=cameraPosition-w; vE=ex.x; vC=c; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-        `in vec3 vN; in vec3 vV; in float vK; in float vE; flat in vec4 vC; void main(){ vec3 n=normalize(vN); float l=.5+.5*dot(n,normalize(vec3(-.35,.75,.55))); float fr=pow(1.-max(0.,dot(n,normalize(vV))),3.); float age=vC.w; vec3 c=vC.rgb*(.18+.42*l*l+fr*.5)+vC.rgb*vE*.35*(1.-age); float k=smoothstep(.85,1.,vK); float k0=1.-age; vec3 hot=mix(vC.rgb,vec3(1.,.97,.9),.42*k0*k0*k0*k0); c=mix(c,hot*(1.-.55*age),k); o=vec4(c,1.); }`,
-        {},
+        vQ=p; vec3 w=rot(q,p*a.w)+a.xyz; vN=rot(q,n); vV=cameraPosition-w; vE=ex.x; vC=c; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+        `in vec3 vN; in vec3 vV; in float vK; in float vE; in highp vec3 vQ; flat in vec4 vC; uniform highp samplerCube uSky; void main(){ vec3 n=normalize(vN); vec3 env=texture(uSky,reflect(-normalize(vV),n)).rgb; float l=.5+.5*dot(n,normalize(vec3(-.35,.75,.55))); float fr=pow(1.-max(0.,dot(n,normalize(vV))),3.); float age=vC.w; vec3 c=vC.rgb*(.18+.42*l*l+fr*.5)+vC.rgb*vE*.35*(1.-age); c+=env*(.30+.6*fr); float k=smoothstep(.85,1.,vK); highp vec3 gq=abs(fract(vQ*6.)-.5); float cell=smoothstep(.12,.02,min(gq.x,min(gq.y,gq.z))); float heat=smoothstep(.30,.56,max(abs(vQ.x),max(abs(vQ.y),abs(vQ.z)))); float k0=1.-age; vec3 hot=mix(vC.rgb,vec3(1.,.97,.9),.42*k0*k0*k0*k0); c=mix(c,(hot*(.30+.55*heat+.38*cell)+vec3(1.,.8,.5)*heat*heat*k0*.35+env*.25)*(1.-.45*age),k); o=vec4(c,1.); }`,
+        { uSky: U.uSky },
         { side: DoubleSide },
       ),
     );
@@ -382,7 +428,10 @@ export class Blocks extends Group {
       push(this.b, this.n);
       push(this.c, this.n);
     }
+    this.halo.geometry.instanceCount = this.n;
     this.notes.visible = this.n > 0;
+    this.halo.visible = this.n > 0 && this.rich !== false;
+    this.mirror.visible = this.halo.visible && !this.noMirror;
     this.mines.geometry.instanceCount = this.m;
     if (this.m) push(this.ma, this.m);
     this.mines.visible = this.m > 0;

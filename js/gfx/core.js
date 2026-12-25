@@ -26,6 +26,9 @@ export const U = {
   uAccA: { value: new Color() },
   uAccB: { value: new Color() }, // couleurs du décor
   uRim: { value: new Color() },
+  uSky: { value: null }, // le ciel cuit : sert aussi de reflet sur le métal et le verre
+  uBladeA: { value: [new Vector4(0, -9, 0, 0), new Vector4(0, -9, 0, 0)] }, // base des lames (w = intensité)
+  uBladeB: { value: [new Vector4(0, -9, 0, 0), new Vector4(0, -9, 0, 0)] }, // pointe des lames
   uVpH: { value: 1000 }, // hauteur de l'image en pixels (taille des particules)
 };
 
@@ -75,6 +78,12 @@ export function mat(vs, fs, uniforms = {}, opt = {}) {
     ...rest,
   });
 }
+
+// Miroir : dessine un objet à l'envers sous la piste, mais avec la profondeur de la piste.
+// Résultat : un vrai reflet, exact pour chaque œil, sans recalculer toute la scène une deuxième fois.
+export const MIRROR = `
+vec4 mirrorPos(vec3 w){ vec3 cam=cameraPosition; vec3 pl=cam+(w-cam)*(cam.y/(cam.y-w.y)); vec4 cp=projectionMatrix*viewMatrix*vec4(pl,1.); vec4 q=projectionMatrix*viewMatrix*vec4(w,1.); q.z=(cp.z/cp.w-.00012)*q.w; return q; }
+`;
 
 // Bruit : de l'aléatoire "doux", la matière première des nuages et des nébuleuses.
 export const NOISE = `

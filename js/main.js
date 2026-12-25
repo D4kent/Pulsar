@@ -156,6 +156,8 @@ class App {
     await this.select(this.lib.songs[0], true);
     this.startDemo();
     window.pulsarReady = true;
+    // Appli installée : toucher l'icône vaut un clic, on a le droit d'entrer en VR tout de suite.
+    if (this.canVR && new URLSearchParams(location.search).has('app')) this.enterVR(true);
   }
 
   // ---------------------------------------------------------------- écran d'accueil (page web)
@@ -284,9 +286,13 @@ class App {
   setWorld(i) {
     const n = i >= 5 ? Math.floor(Math.random() * 5) : i;
     this.worldI = n;
-    if (this.sky.world !== n) this.sky.load(n, this.inVR || matchMedia('(pointer:coarse)').matches ? 1024 : 1536);
+    if (this.sky.world !== n) this.sky.load(n, this.skySize());
     this.colors();
     this.panel && (this.panel.dirty = true);
+  }
+  skySize() {
+    const q = { bas: 768, moyen: 1024, haut: 2048, auto: 1536 }[S.quality];
+    return matchMedia('(pointer:coarse)').matches && !this.inVR && !this.canVR ? Math.min(q, 1024) : q;
   }
   colors() {
     const p = PALETTES.find((q) => q.id === S.palette) || PALETTES[0],
@@ -320,7 +326,8 @@ class App {
     if (k === 'glyph') this.blocks.look.uGlyph.value = S.glyph / 100;
     if (k === 'fov') this.renderer.xr.setFoveation(clamp(S.fov / 100, 0, 1));
     if (k === 'fps') this.setRate();
-    if (['quality', 'crowd', 'gates', 'rocks', 'land', 'beams', 'particles', 'mut', 'still'].includes(k)) this.applyQuality();
+    if (['quality', 'crowd', 'gates', 'rocks', 'land', 'beams', 'particles', 'mut', 'still', 'mirror', 'ships'].includes(k))
+      this.applyQuality();
     if (k === 'preview') {
       if (S.preview) this.preview();
       else if (this.previewing) {
@@ -343,6 +350,11 @@ class App {
     this.stage.gates.visible = S.gates && !dark;
     this.stage.rocks.visible = S.rocks && q > 0.5 && !dark;
     this.stage.columns.visible = S.land && !dark;
+    this.stage.mirror.visible = S.land && !dark && q > 0.6 && S.mirror;
+    this.blocks.noMirror = q < 0.6 || !S.mirror;
+    this.blocks.rich = q > 0.4;
+    this.stage.ships.visible = this.stage.jets.visible = q > 0.6 && S.ships && !dark;
+    this.stage.lasers.userData.off = !S.beams || q < 0.5 || dark;
     this.stage.dust.visible = q > 0.3 && !dark && !S.still;
     this.particles.amount = (S.particles / 100) * (q < 0.5 ? 0.45 : q < 0.8 ? 0.75 : 1);
     this.sky.stars.visible = q > 0.3;
@@ -679,7 +691,7 @@ class App {
   }
 
   // ---------------------------------------------------------------- VR
-  async enterVR() {
+  async enterVR(auto = false) {
     this.audio.init();
     if (this.entering || this.inVR) return;
     this.entering = true;
@@ -697,6 +709,7 @@ class App {
       this.inVR = true;
       this.wantCenter = 2;
       s.addEventListener('end', () => this.leftVR());
+      s.addEventListener('selectstart', () => this.audio.ctx?.state === 'suspended' && this.audio.ctx.resume()); // le navigateur attend un geste pour ouvrir le son
       s.addEventListener('visibilitychange', () => {
         if (s.visibilityState !== 'visible' && S.pauseBlur) this.pauseGame();
       });
@@ -719,7 +732,7 @@ class App {
       this.mode = 'home';
       $('home').hidden = false;
       $('err').textContent = `La VR n'a pas voulu démarrer : ${e.message}`;
-      $('err').hidden = false;
+      $('err').hidden = auto; // lancement automatique refusé : le bouton « Entrer en VR » est là
     }
     this.entering = false;
   }
@@ -1035,7 +1048,7 @@ class App {
     const g = this.game,
       r = this.renderer;
     if (this.inVR && frame) this.readXR(frame);
-    if (this.sky.queue.length) this.sky.bake(r, this.inVR ? 1 : 4);
+    if (this.sky.queue.length) this.sky.bake(r, this.inVR ? 2 : 6);
     this.sky.update(dt);
 
     // --- les lames
@@ -1197,6 +1210,10 @@ class App {
     const hype = live ? clamp(0.32 + g.combo / 90 + 0.35 * U.uEnergy.value + (g.nova > 0 ? 0.5 : 0), 0, 1.15) : 0.42;
     this.crowd.update(dt, hype, live ? U.uEnergy.value : 0);
     if (this.crowd.beams.userData.off) this.crowd.beams.visible = false;
+    const la = st.laserUni.uAmt,
+      want = live && !hold ? clamp((U.uEnergy.value - 0.35) * 1.9, 0, 1) * L * (1 - U.uDim.value) + U.uFever.value * 0.6 : 0;
+    la.value = lerp(la.value, want * (S.noFlash ? 0.4 : 1), Math.min(1, dt * 3));
+    st.lasers.visible = !st.lasers.userData.off && (la.value > 0.01 || this.warm > 0);
   }
   idleLand() {
     const w = this.stage.wave;

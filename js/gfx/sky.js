@@ -152,7 +152,7 @@ export class Sky extends Group {
     this.bakeScene.add(quad);
 
     this.uni = {
-      uSky: { value: null },
+      uSky: U.uSky,
       uFade: { value: 0 },
       uHyper: { value: 0 },
       uTime: U.uTime,
@@ -242,7 +242,7 @@ export class Sky extends Group {
       depthBuffer: false,
     });
     this.queue = [];
-    const n = 4;
+    const n = Math.max(4, Math.round(size / 256)); // tuiles de 256 px : jamais assez grosses pour figer l'image
     for (const face of [5, 0, 1, 2, 3, 4])
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) this.queue.push([face, x / n, y / n, 1 / n]);
     this.total = this.queue.length;

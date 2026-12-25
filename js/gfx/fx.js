@@ -1,12 +1,9 @@
 // fx.js — Étincelles et flashs. Les particules sont simulées PAR la carte graphique : le processeur
-// envoie juste "elle est née là, à telle vitesse", et le shader calcule où elle en est. 2000 étincelles, 1 draw call.
+// envoie juste "elle est née là, à telle vitesse", et le shader calcule où elle en est. 3200 étincelles, 1 draw call.
 
 import {
   Group,
   Mesh,
-  Points,
-  BufferGeometry,
-  BufferAttribute,
   InstancedBufferAttribute,
   AdditiveBlending,
   DynamicDrawUsage,
@@ -17,7 +14,7 @@ import { U, mat } from './core.js';
 import { instanced } from './stage.js';
 
 export class Particles extends Group {
-  constructor(cap = 2200) {
+  constructor(cap = 3200) {
     super();
     this.cap = cap;
     this.head = 0;
@@ -25,9 +22,9 @@ export class Particles extends Group {
     this.lo = Infinity;
     this.hi = -1;
     this.wrap = false;
-    const g = new BufferGeometry(),
+    const g = instanced(new PlaneGeometry(2, 2), cap),
       at = (n) => {
-        const b = new BufferAttribute(new Float32Array(cap * n), n);
+        const b = new InstancedBufferAttribute(new Float32Array(cap * n), n);
         b.setUsage(DynamicDrawUsage);
         return b;
       };
@@ -36,17 +33,20 @@ export class Particles extends Group {
     this.c = at(4);
     this.s = at(3);
     for (let i = 0; i < cap; i++) this.s.array[i * 3 + 1] = 0.001;
-    g.setAttribute('position', this.p);
+    g.setAttribute('p0', this.p);
     g.setAttribute('v', this.v);
     g.setAttribute('c', this.c);
     g.setAttribute('s', this.s);
-    this.pts = new Points(
+    this.pts = new Mesh(
       g,
       mat(
-        `in vec4 v; in vec4 c; in vec3 s; uniform float uTime,uVpH; out vec4 vC; void main(){ float t=uTime-s.x, f=t/s.y; vec3 p=position+v.xyz*(1.-exp(-t*v.w))/v.w+vec3(0.,-.5*c.w*t*t,0.); vec4 q=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=(f<0.||f>1.)?vec4(3.,3.,3.,1.):q; float k=1.-f; gl_PointSize=min(64.,max(1.5,s.z*uVpH*(.35+.65*k)/max(q.w,.1))); vC=vec4(mix(c.rgb,vec3(1.),k*k*.7),k); }`,
-        `in vec4 vC; void main(){ vec2 q=gl_PointCoord*2.-1.; float d=dot(q,q); if(d>1.) discard; float k=1.-d; o=vec4(vC.rgb*k*k*vC.a*1.6,1.); }`,
-        { uTime: U.uTime, uVpH: U.uVpH },
-        { blending: AdditiveBlending, transparent: true, depthWrite: false },
+        `in vec3 p0; in vec4 v; in vec4 c; in vec3 s; uniform float uTime; out vec2 vP; flat out vec4 vC;
+      void main(){ float t=uTime-s.x, f=t/s.y; if(f<0.||f>1.){ gl_Position=vec4(3.,3.,3.,1.); return; } float dr=exp(-t*v.w); vec3 p=p0+v.xyz*(1.-dr)/v.w+vec3(0.,-.5*c.w*t*t,0.); vec3 ve=v.xyz*dr-vec3(0.,c.w*t,0.);
+        vec3 e=normalize(cameraPosition-p); vec3 d=ve-e*dot(ve,e); float sp=length(d); d=sp>.01?d/sp:vec3(0.,1.,0.); vec3 sd=cross(d,e); float k=1.-f; float w=s.z*(.30+.45*k); float L=w+min(.20,sp*.022)*k; // chaque étincelle s'étire dans le sens de sa course
+        vP=position.xy; vC=vec4(mix(c.rgb,vec3(1.,.97,.9),k*k*.75),k); gl_Position=projectionMatrix*viewMatrix*vec4(p+sd*position.x*w+d*position.y*L,1.); }`,
+        `in vec2 vP; flat in vec4 vC; void main(){ float d=dot(vP,vP); if(d>1.) discard; float k=1.-d; o=vec4(vC.rgb*k*k*vC.a*1.9,1.); }`,
+        { uTime: U.uTime },
+        { blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide },
       ),
     );
     this.pts.frustumCulled = false;

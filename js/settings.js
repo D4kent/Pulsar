@@ -3,7 +3,7 @@
 //
 // t: 'num' (curseur), 'bool' (interrupteur), 'pick' (choix)   d: valeur par défaut   u: unité
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 
 export const SCHEMA = {
   jeu: {
@@ -219,7 +219,7 @@ export const SCHEMA = {
         u: ' %',
         s: 'Rendu fovéal : moins de détails en périphérie, plus de fluidité',
       },
-      { k: 'sky', n: 'Luminosité du ciel', t: 'num', min: 15, max: 130, st: 5, d: 70, u: ' %' },
+      { k: 'sky', n: 'Luminosité du ciel', t: 'num', min: 15, max: 130, st: 5, d: 80, u: ' %' },
       {
         k: 'lights',
         n: 'Intensité des lumières',
@@ -237,7 +237,9 @@ export const SCHEMA = {
       { k: 'land', n: 'Paysage sonore', t: 'bool', d: true, s: "Les colonnes en forme d'onde au bord de la piste" },
       { k: 'gates', n: 'Portiques', t: 'bool', d: true },
       { k: 'rocks', n: 'Astéroïdes', t: 'bool', d: true },
-      { k: 'beams', n: 'Projecteurs', t: 'bool', d: true },
+      { k: 'beams', n: 'Lasers et projecteurs', t: 'bool', d: true },
+      { k: 'mirror', n: 'Reflets sur la piste', t: 'bool', d: true },
+      { k: 'ships', n: 'Flotte de vaisseaux', t: 'bool', d: true },
     ],
   },
   confort: {

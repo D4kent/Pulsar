@@ -95,6 +95,7 @@ export class Crowd extends Group {
       uSad: { value: 0 },
       uShow: { value: 1 },
       uDim: U.uDim,
+      uSky: U.uSky,
     };
     this.mesh = new Mesh(
       g,
@@ -105,10 +106,10 @@ export class Crowd extends Group {
         if(alien>.5){ if(part>4.5&&part<6.5){ float sd=part<5.5?-1.:1.; float ang=sd*(mix(2.5,.35,clamp(uHype*1.15-uSad,0.,1.))-.5*sin(uBeat*6.28318+c.w*6.)*uHype); vec2 q=p.xy-vec2(sd*.28,.32); q=r2(-ang)*q; p.xy=q+vec2(sd*.28,.32); n.xy=r2(-ang)*n.xy; } p.y=.05+(p.y-.05)*sq; p.xz*=2.-sq; p.y+=.24*bt*uHype-.12*uSad; if(part>2.5&&part<4.5) p.y=mix(p.y,.5,uSad*.25); }
         float roll=.16*sin(uBeat*3.14159*.5+c.w*6.28)*(.4+uHype); p.xy=r2(roll)*p.xy; n.xy=r2(roll)*n.xy; float yaw=atan(-a.x,-a.z*.55)+.0; mat2 y=r2(-yaw); p.xz=y*p.xz; n.xz=y*n.xz;
         vec3 w=p*a.w+vec3(a.x*(1.+(1.-uShow)*2.),a.y+.18*sin(uTime*.8+c.w*20.)+.10*bt*uHype,a.z); vN=n; vV=cameraPosition-w; vX=part; vC=c; vA=atan(position.x,position.z); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-        `in vec3 vN; in vec3 vV; flat in float vX; flat in vec4 vC; in float vA; uniform float uKick,uAll,uBeat,uDim; uniform vec3 uAccA,uAccB,uRim;
+        `in vec3 vN; in vec3 vV; flat in float vX; flat in vec4 vC; in float vA; uniform float uKick,uAll,uBeat,uDim; uniform vec3 uAccA,uAccB,uRim; uniform highp samplerCube uSky;
       void main(){ vec3 n=normalize(vN),v=normalize(vV); float l=.5+.5*dot(n,normalize(vec3(-.2,.9,.45))); float fr=pow(1.-max(0.,dot(n,v)),2.5); vec3 c;
-        if(vX<.5) c=vec3(.16,.17,.20)*l+uRim*fr*.55+vec3(.35)*pow(l,12.); else if(vX<1.5){ float k=step(.5,fract(vA*1.2732+floor(uBeat*2.)*.5)); c=mix(uAccA,uAccB,step(.5,vC.w))*(.18+k*(.55+.6*uKick)); }
-        else if(vX<2.5||(vX>4.5&&vX<6.5)) c=vC.rgb*(.20+.62*l)+vC.rgb*fr*.5; else if(vX<3.5) c=vec3(.95)*(.55+.45*l); else if(vX<4.5) c=vec3(.02); else c=vC.rgb*.4+vec3(1.,.9,.6)*(.3+.7*uKick);
+        vec3 env=texture(uSky,reflect(-v,n)).rgb; float sp=pow(max(0.,dot(reflect(-v,n),normalize(vec3(-.2,.9,.45)))),18.); if(vX<.5) c=vec3(.10,.11,.13)*l+env*(.45+.8*fr)+uRim*fr*.35+vec3(.30)*pow(l,12.); else if(vX<1.5){ float k=step(.5,fract(vA*1.2732+floor(uBeat*2.)*.5)); c=mix(uAccA,uAccB,step(.5,vC.w))*(.18+k*(.55+.6*uKick)); }
+        else if(vX<2.5||(vX>4.5&&vX<6.5)) c=vC.rgb*(.16+.60*l)+vC.rgb*fr*.7+vec3(.45)*sp; else if(vX<3.5) c=vec3(.95)*(.55+.45*l); else if(vX<4.5) c=vec3(.02)+env*.5+vec3(.9)*sp; else c=vC.rgb*.4+vec3(1.,.9,.6)*(.3+.7*uKick);
         o=vec4(c*(.72+.28*uAll)*(1.-.5*uDim),1.); }`,
         this.uni,
       ),

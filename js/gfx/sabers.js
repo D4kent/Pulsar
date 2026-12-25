@@ -53,6 +53,7 @@ export class Sabers extends Group {
       uKick: U.uKick,
       uFever: U.uFever,
       uRim: U.uRim,
+      uSky: U.uSky,
       uTrail: { value: 1 },
     };
     const VC = `uniform mat4 uM[2]; uniform vec3 uColL,uColR; uniform float uLen,uThick,uOn[2],uHot[2]; flat out vec3 vC; flat out float vOn; flat out float vHot; `;
@@ -95,7 +96,7 @@ export class Sabers extends Group {
       instanced(h.build(), 2),
       mat(
         `in vec3 normal; in float ex; ${VC} out vec3 vN; out vec3 vV; out float vE; void main(){ ${VI} vec4 w=m*vec4(position,1.); vN=mat3(m)*normal; vV=cameraPosition-w.xyz; vE=ex; gl_Position=projectionMatrix*viewMatrix*w; if(vOn<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
-        `in vec3 vN; in vec3 vV; in float vE; flat in vec3 vC; flat in float vOn; flat in float vHot; uniform vec3 uRim; void main(){ vec3 n=normalize(vN),v=normalize(vV); float l=max(0.,dot(n,normalize(vec3(-.3,.85,.4)))); vec3 r=reflect(-v,n); float sp=pow(max(0.,r.y*.6+.4),6.); vec3 c=vec3(.10,.105,.12)+vec3(.42,.43,.46)*l+vec3(.9)*sp*.35+uRim*pow(1.-max(0.,dot(n,v)),3.)*.5; o=vec4(mix(c,vC*1.1+.15,vE),1.); }`,
+        `in vec3 vN; in vec3 vV; in float vE; flat in vec3 vC; flat in float vOn; flat in float vHot; uniform vec3 uRim; uniform highp samplerCube uSky; void main(){ vec3 n=normalize(vN),v=normalize(vV); float l=max(0.,dot(n,normalize(vec3(-.3,.85,.4)))); vec3 r=reflect(-v,n); float sp=pow(max(0.,r.y*.6+.4),6.); vec3 c=vec3(.05,.052,.06)+vec3(.30,.31,.34)*l+vec3(.9)*sp*.30+texture(uSky,r).rgb*.75+vC*vOn*.10+uRim*pow(1.-max(0.,dot(n,v)),3.)*.5; o=vec4(mix(c,vC*1.1+.15,vE),1.); }`,
         this.uni,
       ),
     );
@@ -139,7 +140,7 @@ export class Sabers extends Group {
     this.glow = new Mesh(
       instanced(g, 2),
       mat(
-        `${VC} uniform float uGlow; out highp vec2 vP; flat out float vL; void main(){ ${VI} float L=.95*uLen*vOn, W=.105; vec3 a=(m*vec4(0.,0.,-.05,1.)).xyz, ax=normalize(mat3(m)*vec3(0.,0.,-1.)); float s=mix(-.09,L+.09,position.y); vec3 c=a+ax*s; vec3 sd=normalize(cross(ax,cameraPosition-c)+1e-5); vP=vec2(position.x*W,s); vL=L; gl_Position=projectionMatrix*viewMatrix*vec4(c+sd*position.x*W,1.); if(vOn<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
+        `${VC} uniform float uGlow; out highp vec2 vP; flat out float vL; void main(){ ${VI} float L=.95*uLen*vOn, W=.17; vec3 a=(m*vec4(0.,0.,-.05,1.)).xyz, ax=normalize(mat3(m)*vec3(0.,0.,-1.)); float s=mix(-.09,L+.09,position.y); vec3 c=a+ax*s; vec3 sd=normalize(cross(ax,cameraPosition-c)+1e-5); vP=vec2(position.x*W,s); vL=L; gl_Position=projectionMatrix*viewMatrix*vec4(c+sd*position.x*W,1.); if(vOn<.01) gl_Position=vec4(2.,2.,2.,1.); }`,
         `in highp vec2 vP; flat in float vL; flat in vec3 vC; flat in float vOn; flat in float vHot; uniform highp float uTime; uniform float uStyle,uGlow,uThick,uFever,uKick;
       float h(highp float n){ return fract(sin(n)*43758.5); } float ns(highp float x){ highp float i=floor(x); float f=fract(x); f=f*f*(3.-2.*f); return mix(h(i),h(i+1.),f); }
       void main(){ highp float s=vP.y, x=vP.x; float r=.0092*uThick; float amp=1.; highp float t=uTime; float cs=clamp(s,0.,vL); float cut=0.; 
@@ -150,8 +151,8 @@ export class Sabers extends Group {
         else if(uStyle<5.5){ highp float k=floor(t*26.); highp float q=s*17.; x+=(mix(h(floor(q)+k*3.1),h(floor(q)+1.+k*3.1),fract(q))-.5)*.045; r*=.5; amp=1.15; }
         else { float k=fract(s*11.-t*2.2); cut=smoothstep(.62,.66,k)*(1.-smoothstep(.96,1.,k)); }
         float d=length(vec2(x,s-cs)); float e=max(0.,d-r); vec3 col=mix(vC,vec3(1.,.80,.36),uFever*.55);
-        float g1=exp(-e*62.), g2=exp(-e*24.); float edge=smoothstep(.105,.055,abs(vP.x))*smoothstep(-.09,-.02,s)*smoothstep(vL+.09,vL+.03,s);
-        vec3 c=col*(g1*.95+g2*.30*uGlow*(1.+.25*uKick)+vHot*g2*.6)*amp; c+=vec3(1.)*smoothstep(r,r*.35,d)*.95; c*=1.-cut; o=vec4(c*edge,1.); }`,
+        float g1=exp(-e*62.), g2=exp(-e*24.), g3=exp(-e*10.5); float edge=smoothstep(.17,.06,abs(vP.x))*smoothstep(-.09,-.02,s)*smoothstep(vL+.09,vL+.03,s);
+        vec3 c=col*(g1*.95+g2*.30*uGlow*(1.+.25*uKick)+g3*.17*uGlow+vHot*g2*.6)*amp; c+=vec3(1.)*smoothstep(r,r*.35,d)*.95; c*=1.-cut; o=vec4(c*edge,1.); }`,
         this.uni,
         { blending: AdditiveBlending, transparent: true, depthWrite: false, side: DoubleSide },
       ),
@@ -239,6 +240,9 @@ export class Sabers extends Group {
       s.hot = Math.max(0, s.hot - dt * 5);
       this.uni.uHot.value[i] = s.hot;
       this.uni.uOn.value[i] = s.on;
+      const glow = s.on * (0.55 + 1.6 * s.hot) * this.uni.uGlow.value; // la lame éclaire la piste, encore plus au moment d'une coupe
+      U.uBladeA.value[i].set(s.base.x, s.base.y, s.base.z, glow);
+      U.uBladeB.value[i].set(s.tip.x, s.tip.y, s.tip.z, glow);
     }
     let k = 0;
     const P = this.tp,

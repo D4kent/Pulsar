@@ -9,6 +9,8 @@ Le jeu écoute **tes** chansons et en fabrique des niveaux.
 2. **Ajouter mes chansons** : choisis ton dossier (par exemple `Music`). MP3, FLAC, OGG, WAV et M4A passent. Les morceaux restent dans le casque.
 3. **Entrer en VR**, vise avec la manette, gâchette pour valider.
 
+**Version installée** : `PULSAR-Quest-v1.1.0.apk` met une icône dans le casque et démarre directement en VR. L'appli ouvre ce site : chaque mise à jour du jeu arrive donc toute seule.
+
 Sans casque, la page se joue aussi au doigt ou à la souris.
 
 ## Comment c'est rangé
@@ -39,7 +41,7 @@ Le jeu est écrit en JavaScript, sans étape de construction : ce que tu lis est
 
 - **Frame** : une image. À 90 Hz, le casque en veut une toutes les 11 millisecondes.
 - **Shader** : un mini-programme qui tourne sur la carte graphique.
-- **Draw call** : un ordre de dessin. PULSAR en fait une vingtaine par œil, tout est regroupé par *instancing*.
+- **Draw call** : un ordre de dessin. PULSAR en fait moins de trente par œil, tout est regroupé par *instancing*.
 - **FFT** : le calcul qui transforme un son en liste de fréquences.
 - **Onset** : une attaque, le moment précis où une note ou un coup démarre.
 - **Parité** : après un coup vers le bas, le poignet est prêt pour un coup vers le haut. Les niveaux la respectent toujours.

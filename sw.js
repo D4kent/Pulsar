@@ -1,6 +1,6 @@
 // sw.js — "Service worker" : il garde une copie du jeu dans le casque pour y jouer sans Internet.
 // Stratégie : on répond tout de suite avec la copie, et on la rafraîchit en arrière-plan quand il y a du réseau.
-const CACHE = 'pulsar-v1';
+const CACHE = 'pulsar-v2';
 const CORE = [
   './',
   'index.html',

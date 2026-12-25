@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>PULSAR</title>
+<meta name="claude:search" content="PULSAR, jeu de rythme au sabre en réalité virtuelle pour Meta Quest : deux sabres lumineux, des blocs à trancher au tempo, le tout dans l'espace. Le jeu analyse les chansons du joueur et en fabrique des niveaux. Se joue aussi sans casque, au doigt ou à la souris.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#05070d">
+<meta name="description" content="Tranche ta musique dans l'espace. Jeu de rythme VR pour Meta Quest.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:Oxanium;font-weight:500;src:url(fonts/oxanium-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:Oxanium;font-weight:700;src:url(fonts/oxanium-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Oxanium;font-weight:800;src:url(fonts/oxanium-latin-800-normal.woff2) format("woff2")}
+:root{color-scheme:dark;--ink:#f3efe6;--bg:#05070d;--hot:#ff6a1f;--cold:#22c9ff;--cut:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.45 Oxanium,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#view{position:fixed;z-index:0;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+.sheet{position:fixed;z-index:2;inset:0;display:flex;flex-direction:column;overflow-y:auto;gap:14px;padding:24px max(20px,calc(50vw - 560px)) 28px;background:linear-gradient(to top,rgba(5,7,13,.94) 0,rgba(5,7,13,.72) 34%,rgba(5,7,13,0) 68%)}
+h1{margin:auto 0 0;font-size:clamp(58px,15vw,150px);font-weight:800;line-height:.86;letter-spacing:-.03em}
+.sheet p{margin:0;max-width:34em}
+.lead{font-size:clamp(20px,4.6vw,30px);font-weight:700;line-height:1.2}
+.dim{color:rgba(243,239,230,.7);font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{font:700 19px/1 Oxanium,system-ui,sans-serif;color:var(--ink);background:rgba(243,239,230,.13);border:0;padding:20px 26px;min-height:60px;cursor:pointer;clip-path:var(--cut);touch-action:manipulation}
+.btn.main{background:var(--hot);color:#0a0e18;font-size:23px;padding:24px 36px}
+.btn:hover{background:rgba(243,239,230,.24)}.btn.main:hover{background:#ff8442}
+.btn:focus-visible{background:var(--ink);color:#0a0e18}
+#import{background:rgba(5,7,13,.9)}
+#import h2{margin:0;font-size:clamp(32px,7vw,52px);font-weight:800;line-height:1.05}
+#import .in{margin:auto 0;display:flex;flex-direction:column;gap:18px;width:100%;max-width:640px}
+.bar{height:12px;background:rgba(243,239,230,.14);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px)}
+.bar i{display:block;height:100%;width:0;background:var(--cold);transition:width .2s}
+#pause{position:fixed;z-index:1;top:14px;right:14px;padding:19px;flex:none}
+#ver{font-size:14px;opacity:.7}
+#err{color:#ff8a7a}
+@media(max-width:560px){.btn{flex:1 1 100%}.sheet{gap:12px;padding-bottom:22px}}
+@media(max-height:500px){h1{font-size:64px}.sheet{gap:9px;padding-top:12px;padding-bottom:14px}.lead{font-size:20px}#novr,#ver{display:none}.btn{min-height:50px;padding:14px 22px;flex:0 1 auto}.btn.main{padding:16px 28px}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Scène du jeu"></canvas>
+<button id="pause" class="btn" aria-label="Pause" hidden><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path fill="currentColor" d="M3 2h6v18H3zM13 2h6v18h-6z"/></svg></button>
+<main id="home" class="sheet">
+  <h1>PULSAR</h1>
+  <p class="lead">Tranche ta musique dans l'espace.</p>
+  <p class="dim" id="mine"></p>
+  <p id="err" hidden></p>
+  <div class="row">
+    <button class="btn main" id="vr" hidden>Entrer en VR</button>
+    <button class="btn main" id="flat">Jouer sans casque</button>
+    <button class="btn" id="files">Ajouter mes chansons</button>
+    <button class="btn" id="relink" hidden>Rouvrir mon dossier</button>
+  </div>
+  <p class="dim" id="novr">Pour la VR, ouvre cette page dans le navigateur de ton Quest. Ici, glisse le doigt ou la souris sur les blocs pour les couper.</p>
+  <p class="dim" id="ver"></p>
+</main>
+<section id="import" class="sheet" hidden>
+  <div class="in">
+    <h2>Tes chansons</h2>
+    <p id="istate" aria-live="polite">Choisis le dossier où sont tes chansons</p>
+    <div class="bar"><i id="ibar"></i></div>
+    <div class="row" id="ichoose">
+      <button class="btn main" id="folder">Choisir un dossier</button>
+      <button class="btn" id="single">Choisir des fichiers</button>
+    </div>
+    <div class="row" id="idone" hidden><button class="btn main" id="govr">Retourner en VR</button></div>
+    <p class="dim">Les morceaux restent dans l'appareil. Rien n'est envoyé sur Internet.</p>
+    <div class="row"><button class="btn" id="back">Fermer</button></div>
+  </div>
+</section>
+<input type="file" id="fdir" webkitdirectory multiple hidden>
+<input type="file" id="fmulti" accept="audio/*,.mp3,.flac,.ogg,.opus,.wav,.m4a,.aac" multiple hidden>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
